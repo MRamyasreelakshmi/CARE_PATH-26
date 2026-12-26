@@ -1,0 +1,24 @@
+# Secrets & local environment
+.env
+data/.session_secret
+
+# Local SQLite database (auto-created by backend/db.py)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ML training logs & generated demo recordings
+catboost_info/
+demo_videos/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

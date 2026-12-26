@@ -1,0 +1,11 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: carepath
+      POSTGRES_PASSWORD: carepath   # local development only
+      POSTGRES_DB: carepath
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata:

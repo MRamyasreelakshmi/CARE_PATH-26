@@ -1,0 +1,6 @@
+urgency,count,fcfs_avg_min,priority_avg_min,change_pct
+1 - Immediate,3500,3.03,0.61,-79.9
+2 - Emergency,19254,3.04,1.04,-65.8
+3 - Urgent,17811,2.87,5.27,83.6
+4 - Semi-urgent,408,2.84,12.53,341.2
+All patients,40973,2.97,2.95,-0.4

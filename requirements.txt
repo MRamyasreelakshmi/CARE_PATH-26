@@ -1,0 +1,9 @@
+fastapi>=0.121
+uvicorn[standard]
+psycopg[binary]
+lightgbm
+catboost
+pandas
+scikit-learn
+xgboost
+joblib

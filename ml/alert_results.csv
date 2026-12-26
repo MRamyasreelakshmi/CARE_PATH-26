@@ -1,0 +1,6 @@
+model,precision,recall,f1
+Rules only,0.9958,0.5721,0.7267
+IsolationForest,0.6619,0.7816,0.7168
+OneClassSVM,0.5176,0.9431,0.6684
+LocalOutlierFactor,0.5233,0.9408,0.6725
+Rules + IsolationForest,0.6635,0.7893,0.721

@@ -1,0 +1,23 @@
+{
+  "total_stays": 222,
+  "valid_acuity_stays": 207,
+  "acuity_counts": {
+    "1": 18,
+    "2": 97,
+    "3": 90,
+    "4": 2
+  },
+  "avg_los_hours_by_acuity": {
+    "1": 4.31,
+    "2": 8.51,
+    "3": 9.07,
+    "4": 8.34
+  },
+  "dispositions": {
+    "ADMITTED": 150,
+    "HOME": 60,
+    "TRANSFER": 5,
+    "OTHER": 2,
+    "LEFT AGAINST MEDICAL ADVICE": 2
+  }
+}

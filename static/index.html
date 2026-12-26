@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CarePath — Emergency Coordination, Routing, Wait Prediction & Recovery</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    :root{
+      --bg:#f0f5fa; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+      --accent:#0284c7; --accent-dark:#0369a1; --teal:#0f766e; --teal-bg:#f0fdfa;
+      --red:#dc2626; --red-bg:#fef2f2; --orange:#ea580c; --orange-bg:#fff7ed;
+      --amber:#d97706; --amber-bg:#fffbeb; --green:#16a34a; --green-bg:#f0fdf4;
+      --blue:#2563eb; --blue-bg:#eff6ff; --purple:#7c3aed; --purple-bg:#f5f3ff;
+      --radius:14px;
+      --shadow:0 1px 2px rgba(15,23,42,.04), 0 6px 20px rgba(15,23,42,.05);
+      --shadow-hover:0 4px 12px rgba(15,23,42,.07), 0 12px 28px rgba(15,23,42,.07);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(circle at 8% 0%,#e0f2fe 0%,transparent 35%),radial-gradient(circle at 92% 4%,#ccfbf1 0%,transparent 30%),var(--bg);background-attachment:fixed;color:var(--ink);font-size:13.5px;line-height:1.48;-webkit-font-smoothing:antialiased}
+    h1,h2,h3,.score-num,.kpi .value,.big{font-family:"Plus Jakarta Sans","Inter",system-ui,sans-serif}
+    .kpi .value,.score-num,.big,td,.muted{font-variant-numeric:tabular-nums}
+    @keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.78}}
+    @keyframes slideUp{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+    .header{background:linear-gradient(120deg,#091224 0%,#0f1f3d 55%,#0d3b46 100%);color:#fff;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;position:sticky;top:0;z-index:1000;box-shadow:0 4px 20px rgba(9,18,36,.24);border-bottom:1px solid rgba(56,189,248,.22)}
+    .brand{display:flex;align-items:center;gap:11px}
+    .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#0ea5e9,#14b8a6);display:grid;place-items:center;font-weight:800;font-size:17px;letter-spacing:-1px;box-shadow:0 4px 14px rgba(20,184,166,.4)}
+    .brand h1{margin:0;font-size:18px;font-weight:800;letter-spacing:-.3px}
+    .brand p{margin:0;font-size:11px;color:#94a3b8}
+    .header-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .live-pill{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:500}
+    .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.28);animation:pulseDot 2s infinite}
+    .dot.off{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.28);animation:none}
+    .container{max-width:1340px;margin:0 auto;padding:18px 20px 54px;animation:fadeIn .25s ease}
+    .auth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 12% 18%,rgba(14,165,233,.22) 0%,transparent 42%),radial-gradient(circle at 88% 82%,rgba(20,184,166,.22) 0%,transparent 40%),linear-gradient(135deg,#071120 0%,#0b1e36 55%,#0a3036 100%)}
+    .auth-shell{width:100%;max-width:980px;display:grid;grid-template-columns:1.05fr 1fr;gap:28px;align-items:center}
+    @media(max-width:860px){.auth-shell{grid-template-columns:1fr}.auth-hero{display:none}}
+    .auth-hero{color:#fff;padding:10px}
+    .auth-hero h2{font-size:34px;line-height:1.15;margin:14px 0 12px;letter-spacing:-.7px;font-weight:800}
+    .auth-hero p{color:#cbd5e1;font-size:14.5px;line-height:1.6;margin:0 0 18px}
+    .hero-chips{display:flex;flex-direction:column;gap:10px}
+    .hero-chip{background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:11px 14px;backdrop-filter:blur(10px);font-size:12.5px;color:#e2e8f0}
+    .hero-chip b{color:#7dd3fc;display:block;font-size:13px;margin-bottom:2px}
+    .auth-card{width:100%;background:rgba(255,255,255,.97);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.6);border-radius:18px;padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.32)}
+    .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+    .demo-btn{border:1px solid var(--line);background:#f8fafc;border-radius:10px;padding:8px 10px;text-align:left;cursor:pointer;font-size:11.5px;transition:.16s;color:var(--ink)}
+    .demo-btn:hover{border-color:var(--accent);background:#f0f9ff;transform:translateY(-1px);box-shadow:0 4px 10px rgba(2,132,199,.1)}
+    .demo-btn b{display:block;font-size:12px}
+    .demo-btn span{color:var(--muted)}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:16px}
+    .kpi{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--radius);padding:13px 16px;box-shadow:var(--shadow);transition:.18s}
+    .kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow-hover)}
+    .kpi .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+    .kpi .value{font-size:27px;font-weight:800;margin-top:3px;letter-spacing:-.6px}
+    .kpi .sub{font-size:11.5px;color:var(--muted)}
+    .kpi.alert{border-top-color:var(--red)}
+    .kpi.alert .value{color:var(--red)}
+    .kpi.good{border-top-color:var(--teal)}
+    .kpi.good .value{color:var(--teal)}
+    .kpi.warn{border-top-color:var(--amber)}
+    .kpi.warn .value{color:var(--amber)}
+    .tabs{display:inline-flex;gap:5px;flex-wrap:wrap;margin-bottom:16px;background:rgba(255,255,255,.78);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:var(--shadow)}
+    .tab{border:none;background:transparent;color:#475569;padding:8px 14px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:.16s}
+    .tab:hover{background:#e2e8f0;color:var(--ink)}
+    .tab.active{background:linear-gradient(135deg,#0284c7,#0f766e);color:#fff;box-shadow:0 4px 12px rgba(2,132,199,.28)}
+    .tab.active .badge{background:rgba(255,255,255,.22);color:#fff}
+    .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+    .b-red{background:var(--red-bg);color:var(--red)}
+    .b-orange{background:var(--orange-bg);color:var(--orange)}
+    .b-amber{background:var(--amber-bg);color:var(--amber)}
+    .b-blue{background:var(--blue-bg);color:var(--blue)}
+    .b-green{background:var(--green-bg);color:var(--green)}
+    .b-teal{background:var(--teal-bg);color:var(--teal)}
+    .b-purple{background:var(--purple-bg);color:var(--purple)}
+    .b-gray{background:#f1f5f9;color:#475569}
+    .grid-2{display:grid;grid-template-columns:1.08fr 1.12fr;gap:16px;align-items:start}
+    .grid-equal{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+    @media(max-width:960px){.grid-2,.grid-equal{grid-template-columns:1fr}}
+    .card{background:var(--card);border:1px solid rgba(226,232,240,.9);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);margin-bottom:16px;animation:fadeIn .22s ease}
+    .card h2{margin:0 0 4px;font-size:16px;font-weight:800;letter-spacing:-.2px}
+    .card h3{margin:12px 0 6px;font-size:13.5px;font-weight:700}
+    .card .desc{margin:0 0 11px;font-size:12px;color:var(--muted)}
+    .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .form-grid .full{grid-column:1 / -1}
+    @media(max-width:540px){.form-grid{grid-template-columns:1fr}}
+    label.field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:600;color:#334155}
+    input,select,textarea{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:13px;font-family:inherit;background:#fff;color:var(--ink);transition:.15s}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(2,132,199,.16)}
+    .btn{border:none;border-radius:9px;padding:8px 13px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;text-decoration:none;transition:.16s;box-shadow:0 2px 6px rgba(2,132,199,.22)}
+    .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(2,132,199,.3)}
+    .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+    .btn-sm{padding:5px 10px;font-size:11.5px}
+    .btn-ghost{background:rgba(255,255,255,.11);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:none}
+    .btn-ghost:hover{background:rgba(255,255,255,.22);box-shadow:none}
+    .btn-outline{background:#fff;color:var(--ink);border:1px solid #cbd5e1;box-shadow:none}
+    .btn-outline:hover{background:#f8fafc;border-color:#94a3b8;box-shadow:none}
+    .btn-teal{background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;box-shadow:0 2px 6px rgba(15,118,110,.22)}
+    .btn-amber{background:linear-gradient(135deg,#d97706,#b45309);color:#fff;box-shadow:0 2px 6px rgba(217,119,6,.22)}
+    .btn-danger{background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;box-shadow:0 2px 6px rgba(220,38,38,.22)}
+    .btn-purple{background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;box-shadow:0 2px 6px rgba(124,58,237,.22)}
+    .btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
+    #map{height:430px;border-radius:12px;border:1px solid var(--line);z-index:1;box-shadow:inset 0 1px 4px rgba(15,23,42,.08)}
+    .option-card{border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-top:10px;background:#f8fafc;transition:.16s}
+    .option-card:hover{border-color:#93c5fd;box-shadow:0 4px 14px rgba(2,132,199,.09)}
+    .option-card.top{border:1.5px solid #0ea5e9;background:linear-gradient(135deg,#f0f9ff,#f0fdfa)}
+    .option-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+    .score-num{font-size:20px;font-weight:800;color:var(--accent-dark);text-align:right;background:#fff;padding:4px 10px;border-radius:10px;border:1px solid #bae6fd}
+    .reasons{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+    .dispatch-card{border:1px solid #bae6fd;border-left:4px solid #0284c7;background:#f0f9ff;border-radius:11px;padding:11px 13px;margin-top:9px}
+    .dispatch-card.rejected{border-color:#fca5a5;border-left-color:var(--red);background:#fef2f2}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:12.5px}
+    th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+    th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);background:#f8fafc;font-weight:700}
+    tbody tr:hover td{background:#f8fafc}
+    tr.selected td{background:#eff6ff}
+    tr.overdue td{background:#fff7ed}
+    .bed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;margin-top:8px}
+    .bed-tile{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f8fafc;display:flex;flex-direction:column;gap:5px;transition:.15s}
+    .bed-tile.free{border-color:#86efac;background:#f0fdf4}
+    .bed-tile.held{border-color:#c4b5fd;background:#f5f3ff}
+    .bed-tile.reserved{border-color:#fcd34d;background:#fffbeb}
+    .bed-tile.occupied{border-color:#fca5a5;background:#fef2f2}
+    .bed-tile.maintenance{border-color:#cbd5e1;background:#f1f5f9}
+    .cap-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+    .cap-btn{border:1px solid #cbd5e1;border-radius:999px;padding:5px 11px;font-size:11.5px;background:#fff;cursor:pointer;font-weight:600;color:#475569;transition:.15s}
+    .cap-btn.on{border-color:#0f766e;background:#f0fdfa;color:#0f766e}
+    .alert-card{border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:11px;padding:12px 14px;margin-bottom:9px;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+    .alert-card.high{border-left-color:var(--red);background:linear-gradient(90deg,#fef2f2,#fff 55%)}
+    .alert-card.resolved{border-left-color:#94a3b8;background:#f8fafc;opacity:.85}
+    .timeline{border-left:2px solid #cbd5e1;margin:8px 0 0 8px;padding-left:14px}
+    .tl-item{position:relative;margin-bottom:10px;font-size:12.5px}
+    .tl-item::before{content:"";position:absolute;left:-20px;top:4px;width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#0284c7,#0f766e);border:2px solid #fff;box-shadow:0 0 0 1px #0284c7}
+    .bar-row{display:grid;grid-template-columns:150px 1fr 75px;gap:10px;align-items:center;margin:5px 0;font-size:12px}
+    .bar-track{height:11px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+    .bar-fill{height:100%;border-radius:999px;background:var(--accent)}
+    .bar-fill.teal{background:var(--teal)}
+    .bar-fill.best{background:linear-gradient(90deg,#0284c7,#0f766e)}
+    .sim-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
+    .sim-box{border-radius:12px;padding:16px;text-align:center;border:1px solid var(--line)}
+    .sim-box.bad{background:linear-gradient(135deg,#fef2f2,#fff1f2);border-color:#fecaca}
+    .sim-box.good{background:linear-gradient(135deg,#f0fdf4,#ecfdf5);border-color:#bbf7d0}
+    .sim-box .big{font-size:30px;font-weight:800;margin:4px 0}
+    .sim-box.bad .big{color:var(--red)}
+    .sim-box.good .big{color:var(--green)}
+    .empty{padding:20px;text-align:center;color:var(--muted);background:#f8fafc;border-radius:11px;border:1px dashed #cbd5e1;font-size:12.5px}
+    .toast-wrap{position:fixed;bottom:18px;right:18px;display:flex;flex-direction:column;gap:8px;z-index:2000;max-width:390px}
+    .toast{padding:10px 14px;border-radius:11px;color:#fff;font-size:12.5px;font-weight:500;box-shadow:0 10px 28px rgba(15,23,42,.24);background:#0f172a;animation:slideUp .2s ease}
+    .toast.success{background:#0f766e}
+    .toast.error{background:#b91c1c}
+    .toast.warn{background:#b45309}
+    .disclaimer{font-size:11.5px;color:var(--muted);background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:9px 11px;margin-top:10px}
+    .muted{color:var(--muted);font-size:11.5px}
+    .visit-row{cursor:pointer}
+    .svg-chart{width:100%;height:auto;background:#f8fafc;border:1px solid var(--line);border-radius:11px;padding:6px}
+    pre.json{background:#0f172a;color:#e2e8f0;padding:13px;border-radius:10px;font-size:11.5px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+    .modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.58);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:3000;padding:16px}
+    .modal{background:#fff;border-radius:16px;max-width:820px;width:100%;max-height:92vh;overflow-y:auto;padding:24px;box-shadow:0 24px 60px rgba(15,23,42,.34);animation:slideUp .22s ease}
+    .amb-marker{font-size:22px;line-height:24px;text-align:center;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45))}
+    @media print{
+      .header,.kpis,.tabs,.toast-wrap,.no-print,.container{display:none !important}
+      body{background:#fff}
+      .modal-bg{position:static;background:#fff;padding:0;display:block;backdrop-filter:none}
+      .modal{box-shadow:none;max-width:none;max-height:none;padding:0;animation:none}
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const h = React.createElement;
+const { useState, useEffect, useRef, useCallback } = React;
+
+const URGENCY_LABELS = { 1: ["Immediate", "b-red"], 2: ["Emergency", "b-orange"], 3: ["Urgent", "b-amber"], 4: ["Semi-urgent", "b-blue"], 5: ["Non-urgent", "b-gray"] };
+const CAPABILITIES = ["ICU", "Trauma", "Stroke", "Cardiac Cath Lab", "Ventilator", "CT/MRI", "Pediatrics", "24x7 ER"];
+const ROLE_TABS = {
+  admin: ["reach", "wait", "crew", "recover", "patients", "audit", "analytics"],
+  dispatcher: ["reach", "crew", "patients", "audit", "analytics"],
+  staff: ["wait", "patients", "audit", "analytics"],
+  crew: ["crew"],
+  nurse: ["recover", "reach", "patients", "audit", "analytics"],
+  patient: ["recover"],
+};
+const DEMO_ACCOUNTS = [
+  ["admin", "admin123", "Admin", "All stages, audit & FHIR"],
+  ["dispatch", "dispatch123", "Dispatcher", "Stage 1 · Routing & crew"],
+  ["staff", "staff123", "Hospital #1 Staff", "Scoped to Hospital #1"],
+  ["staff2", "staff123", "Hospital #2 Staff", "Scoped to Hospital #2"],
+  ["crew", "crew123", "Ambulance Crew", "Mobile GPS & handover"],
+  ["nurse", "nurse123", "Recovery Nurse", "Alerts & escalation"],
+  ["nurse2", "nurse123", "Charge Nurse", "Level 2/3 escalation"],
+  ["patient", "patient123", "Patient", "My Recovery only"],
+];
+
+async function api(url, method = "GET", body) {
+  const r = await fetch(url, {
+    method, credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = { detail: text || r.statusText }; }
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+  return data;
+}
+
+const fmtTime = iso => iso ? iso.replace("T", " ").slice(0, 16) : "—";
+const holdLeft = iso => {
+  if (!iso) return null;
+  const s = Math.floor((new Date(iso).getTime() - Date.now()) / 1000);
+  if (s <= 0) return "expired";
+  return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+};
+const freshBadge = status => status === "fresh" ? "b-green" : status === "aging" ? "b-amber" : "b-red";
+
+function playHighAlertChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [880, 1174].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; g.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.16 + 0.25);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.16); o.stop(ctx.currentTime + i * 0.16 + 0.26);
+    });
+  } catch {}
+}
+
+function VitalsChart({ logs }) {
+  if (!logs || !logs.length) return h("div", { className: "empty" }, "No recovery logs recorded yet for this visit.");
+  const W = 540, H = 180, padL = 38, padR = 14, padT = 16, padB = 26;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xAt = i => logs.length === 1 ? padL + plotW / 2 : padL + (i / (logs.length - 1)) * plotW;
+  const series = [
+    { key: "temperature", label: "Temp (°F)", color: "#dc2626", min: 95, max: 106 },
+    { key: "oxygen", label: "SpO2 (%)", color: "#0284c7", min: 70, max: 100 },
+    { key: "pulse", label: "Pulse (bpm)", color: "#0f766e", min: 45, max: 155 },
+  ];
+  return h("div", null,
+    h("div", { className: "btn-row", style: { marginTop: 0, marginBottom: 4 } },
+      series.map(s => h("span", { key: s.key, className: "badge b-gray", style: { color: s.color } }, `● ${s.label}`)),
+      h("span", { className: "muted" }, "Red ring = alert triggered")
+    ),
+    h("svg", { viewBox: `0 0 ${W} ${H}`, className: "svg-chart" },
+      [0, 0.25, 0.5, 0.75, 1].map(t => h("line", { key: t, x1: padL, x2: W - padR, y1: padT + t * plotH, y2: padT + t * plotH, stroke: "#e2e8f0" })),
+      series.map(s => {
+        const yAt = v => padT + (1 - Math.max(0, Math.min(1, (v - s.min) / (s.max - s.min)))) * plotH;
+        const pts = logs.map((l, i) => `${xAt(i)},${yAt(l[s.key])}`).join(" ");
+        return h(React.Fragment, { key: s.key },
+          logs.length > 1 && h("polyline", { points: pts, fill: "none", stroke: s.color, strokeWidth: 2.2 }),
+          logs.map((l, i) => h("g", { key: l.log_id },
+            l.alert_level && h("circle", { cx: xAt(i), cy: yAt(l[s.key]), r: 6.5, fill: "none", stroke: "#dc2626", strokeWidth: 1.8 }),
+            h("circle", { cx: xAt(i), cy: yAt(l[s.key]), r: 3.5, fill: s.color }, h("title", null, `${l.date} · ${s.label}: ${l[s.key]}`))
+          ))
+        );
+      }),
+      logs.map((l, i) => h("text", { key: l.log_id, x: xAt(i), y: H - 7, fontSize: 10, fill: "#64748b", textAnchor: "middle" }, (l.date || "").slice(5) || `#${i + 1}`))
+    )
+  );
+}
+
+function TimelineList({ events }) {
+  if (!events || !events.length) return h("div", { className: "muted" }, "No timeline events recorded yet.");
+  return h("div", { className: "timeline" },
+    events.map(ev => h("div", { key: ev.event_id, className: "tl-item" },
+      h("b", null, ev.event_type.replaceAll("_", " ")), " ",
+      h("span", { className: "muted" }, `· ${ev.actor} · ${fmtTime(ev.created_at)}`),
+      h("div", null, ev.detail)
+    ))
+  );
+}
+
+function LoginScreen({ onLogin }) {
+  const [mode, setMode] = useState("login");
+  const [u, setU] = useState(""), [p, setP] = useState(""), [fname, setFname] = useState("");
+  const [age, setAge] = useState(""), [sex, setSex] = useState("F"), [phone, setPhone] = useState("");
+  const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+
+  const submit = async (usr, pwd) => {
+    setErr(""); setBusy(true);
+    try { const d = await api("/auth/login", "POST", { username: usr, password: pwd }); onLogin(d.user); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const register = async () => {
+    setErr(""); setBusy(true);
+    try {
+      const d = await api("/auth/register", "POST", { username: u, password: p, full_name: fname, age: age ? Number(age) : null, sex, phone });
+      onLogin(d.user);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+
+  return h("div", { className: "auth-wrap" },
+    h("div", { className: "auth-shell" },
+      h("div", { className: "auth-hero" },
+        h("div", { style: { display: "inline-flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,.1)", padding: "6px 14px", borderRadius: 999, fontSize: 12, fontWeight: 600 } },
+          h("span", { className: "dot" }), "608 Bengaluru Hospitals · Live Sync Ready"
+        ),
+        h("h2", null, "One closed-loop command center for emergency care."),
+        h("p", null, "CarePath connects ambulance routing, hospital bed holds, priority queue wait prediction, and post-discharge recovery monitoring in real time."),
+        h("div", { className: "hero-chips" },
+          h("div", { className: "hero-chip" }, h("b", null, "1 · Reach"), "Traffic-aware ETA, queue-at-arrival scoring, timed holds & last-bed race protection."),
+          h("div", { className: "hero-chip" }, h("b", null, "2 · Wait & Crew"), "Accept/decline transfers, simulated GPS telemetry, handover & overdue urgency review."),
+          h("div", { className: "hero-chip" }, h("b", null, "3 · Recover & Audit"), "Rules + IsolationForest alerts, escalation, Day 1–3 follow-ups & FHIR R4 export.")
+        )
+      ),
+      h("div", { className: "auth-card" },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 12, marginBottom: 16 } },
+          h("div", { className: "logo", style: { color: "#fff", width: 44, height: 44, fontSize: 20 } }, "C+"),
+          h("div", null, h("h1", { style: { margin: 0, fontSize: 22 } }, "CarePath"), h("div", { className: "muted" }, "Sign in or pick a demo role below"))
+        ),
+      h("div", { className: "btn-row", style: { marginTop: 0, marginBottom: 12 } },
+        h("button", { className: `btn btn-sm ${mode === "login" ? "" : "btn-outline"}`, onClick: () => { setMode("login"); setErr(""); } }, "Sign In"),
+        h("button", { className: `btn btn-sm ${mode === "register" ? "" : "btn-outline"}`, onClick: () => { setMode("register"); setErr(""); } }, "Register Patient")
+      ),
+      err && h("div", { style: { padding: "8px 10px", background: "#fef2f2", color: "#b91c1c", borderRadius: 8, marginBottom: 10, fontSize: 12 } }, err),
+      mode === "login"
+        ? h("form", { onSubmit: e => { e.preventDefault(); submit(u, p); } },
+          h("label", { className: "field", style: { marginBottom: 9 } }, "Username", h("input", { value: u, onChange: e => setU(e.target.value), placeholder: "e.g. admin", required: true })),
+          h("label", { className: "field", style: { marginBottom: 11 } }, "Password", h("input", { type: "password", value: p, onChange: e => setP(e.target.value), placeholder: "Password", required: true })),
+          h("button", { className: "btn", style: { width: "100%" }, disabled: busy }, busy ? "Signing in…" : "Sign In"),
+          h("div", { style: { marginTop: 15, borderTop: "1px solid var(--line)", paddingTop: 10 } },
+            h("div", { className: "muted", style: { fontWeight: 600, marginBottom: 4 } }, "Quick Demo Accounts (prototype):"),
+            h("div", { className: "demo-grid" },
+              DEMO_ACCOUNTS.map(([du, dp, lbl, desc]) => h("button", { key: du, type: "button", className: "demo-btn", onClick: () => submit(du, dp) },
+                h("b", null, lbl), h("span", null, `${desc} · ${du}`)))
+            )
+          )
+        )
+        : h("form", { onSubmit: e => { e.preventDefault(); register(); } },
+          h("div", { className: "form-grid" },
+            h("label", { className: "field full" }, "Full Name", h("input", { value: fname, onChange: e => setFname(e.target.value), required: true })),
+            h("label", { className: "field" }, "Username", h("input", { value: u, onChange: e => setU(e.target.value), required: true })),
+            h("label", { className: "field" }, "Password", h("input", { type: "password", value: p, onChange: e => setP(e.target.value), required: true })),
+            h("label", { className: "field" }, "Age", h("input", { type: "number", value: age, onChange: e => setAge(e.target.value) })),
+            h("label", { className: "field" }, "Sex", h("select", { value: sex, onChange: e => setSex(e.target.value) }, ["F", "M", "O"].map(o => h("option", { key: o }, o)))),
+            h("label", { className: "field full" }, "Phone", h("input", { value: phone, onChange: e => setPhone(e.target.value) }))
+          ),
+          h("button", { className: "btn", style: { width: "100%", marginTop: 10 }, disabled: busy }, busy ? "Creating…" : "Create Patient Account")
+        )
+      )
+    )
+  );
+}
+
+function DischargeModal({ detail, onClose }) {
+  if (!detail) return null;
+  const v = detail.visit;
+  return h("div", { className: "modal-bg", onClick: onClose },
+    h("div", { className: "modal", onClick: e => e.stopPropagation() },
+      h("div", { className: "option-head", style: { borderBottom: "2px solid #0f172a", paddingBottom: 10, marginBottom: 12 } },
+        h("div", null, h("h2", { style: { margin: 0, fontSize: 19 } }, "CarePath Discharge & Recovery Summary"), h("div", { className: "muted" }, `${v.hospital_name} · Visit #${v.visit_id}`)),
+        h("div", { className: "no-print btn-row", style: { marginTop: 0 } },
+          h("button", { className: "btn btn-sm", onClick: () => window.print() }, "Print / Save PDF"),
+          h("button", { className: "btn btn-sm btn-outline", onClick: onClose }, "Close")
+        )
+      ),
+      h("div", { className: "form-grid", style: { marginBottom: 12 } },
+        h("div", null, h("b", null, "Patient: "), `${v.patient_name} (ID #${v.patient_id})`),
+        h("div", null, h("b", null, "Age / Sex: "), `${v.age ?? "—"} / ${v.sex || "—"}`),
+        h("div", null, h("b", null, "Arrival: "), fmtTime(v.arrival)),
+        h("div", null, h("b", null, "Consultation: "), fmtTime(v.consultation_start)),
+        h("div", null, h("b", null, "Discharged: "), fmtTime(v.discharge) || "Still admitted"),
+        h("div", null, h("b", null, "Phone: "), v.phone || "—")
+      ),
+      h("div", { style: { padding: "9px 12px", background: "#f0fdfa", border: "1px solid #99f6e4", borderRadius: 8, marginBottom: 12 } },
+        h("b", null, "Follow-Up Instructions: "), v.instructions || "Log daily vitals after discharge. Seek ER care if SpO2 < 92%."
+      ),
+      h("h3", null, "Vitals Trend"),
+      h(VitalsChart, { logs: detail.logs }),
+      h("h3", null, "Full Visit Timeline (Dispatch → Recovery)"),
+      h(TimelineList, { events: detail.timeline }),
+      detail.logs.length > 0 && h("div", { className: "table-wrap", style: { marginTop: 10 } },
+        h("table", null,
+          h("thead", null, h("tr", null, ["Date", "Temp", "Pulse", "SpO2", "Pain", "Mobility", "Alert"].map(t => h("th", { key: t }, t)))),
+          h("tbody", null, detail.logs.map(l => h("tr", { key: l.log_id },
+            h("td", null, l.date), h("td", null, l.temperature), h("td", null, l.pulse), h("td", null, `${l.oxygen}%`),
+            h("td", null, `${l.pain}/10`), h("td", null, l.mobility), h("td", null, l.alert_level ? `${l.alert_level}: ${l.alert_reason}` : "Normal")
+          )))
+        )
+      ),
+      h("div", { className: "disclaimer" }, "Prototype summary generated by CarePath using simulated hospital/recovery records. Must be verified by a licensed clinician.")
+    )
+  );
+}
+
+function App() {
+  const [user, setUser] = useState(undefined);
+  const [tab, setTab] = useState("reach");
+  const [liveOk, setLiveOk] = useState(false);
+  const [chimeOn, setChimeOn] = useState(true);
+  const [toasts, setToasts] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [hospitals, setHospitals] = useState([]);
+  const [ambulances, setAmbulances] = useState([]);
+  const [nurses, setNurses] = useState([]);
+  const [hid, setHid] = useState("");
+  const [hDetails, setHDetails] = useState(null);
+  const [queue, setQueue] = useState([]);
+  const [dispatches, setDispatches] = useState([]);
+  const [visits, setVisits] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [patients, setPatients] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [fhirLogs, setFhirLogs] = useState([]);
+  const [fhirBundle, setFhirBundle] = useState(null);
+  const [fhirVisitId, setFhirVisitId] = useState("");
+  const [fhirUrl, setFhirUrl] = useState("");
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
+  const [analytics, setAnalytics] = useState(null);
+  const [ops, setOps] = useState(null);
+  const [rtStatus, setRtStatus] = useState(null);
+  const [patientSearch, setPatientSearch] = useState("");
+  const [mapSpecFilter, setMapSpecFilter] = useState("All");
+  const [mapFreeOnly, setMapFreeOnly] = useState(false);
+  const [printDetail, setPrintDetail] = useState(null);
+  const [, setTick] = useState(0);
+  const prevHighAlertsRef = useRef(null);
+
+  // Stage 1 Reach state
+  const [form, setForm] = useState({
+    name: "", age: "", sex: "M", phone: "", patient_id: "",
+    lat: 12.9784, lon: 77.6408, urgency: "2", bed_type: "ICU", speciality: "Cardiology", required_capability: "",
+  });
+  const [holdMinutes, setHoldMinutes] = useState(10);
+  const [selectedAmbId, setSelectedAmbId] = useState("");
+  const [overrideReasons, setOverrideReasons] = useState({});
+  const [reassignTargets, setReassignTargets] = useState({});
+  const [reassignReasons, setReassignReasons] = useState({});
+  const [routing, setRouting] = useState(false);
+  const [res, setRes] = useState(null);
+  const [selectedRouteId, setSelectedRouteId] = useState(null);
+
+  // Hospital admin state
+  const [newBedType, setNewBedType] = useState("ICU");
+  const [newSpec, setNewSpec] = useState({ speciality: "Cardiology", duty_start: 8, duty_end: 20 });
+  const [newRestr, setNewRestr] = useState({ unit: "ICU", status: "closed", reason: "", hours: 4 });
+  const [declineNotes, setDeclineNotes] = useState({});
+
+  // Recover state
+  const [selectedVisitId, setSelectedVisitId] = useState("");
+  const [visitDetail, setVisitDetail] = useState(null);
+  const [logForm, setLogForm] = useState({ visit_id: "", temperature: "98.6", pulse: "80", oxygen: "98", pain: "2", mobility: "normal" });
+  const [nurseNotes, setNurseNotes] = useState({});
+
+  const mapDiv = useRef(null), mapRef = useRef(null);
+  const layersRef = useRef({ hospitals: null, origin: null, route: null, ambulances: null });
+
+  const toast = useCallback((msg, type = "info") => {
+    const id = Date.now() + Math.random();
+    setToasts(t => [...t, { id, msg, type }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4500);
+  }, []);
+
+  useEffect(() => {
+    api("/auth/me").then(d => {
+      setUser(d.user || null);
+      if (d.user) {
+        setTab(ROLE_TABS[d.user.role]?.[0] || "reach");
+        if (d.user.hospital_id) setHid(String(d.user.hospital_id));
+      }
+    }).catch(() => setUser(null));
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => setTick(t => t + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const refreshAll = useCallback(async (targetHid) => {
+    if (!user) return;
+    const activeHid = targetHid ?? (user.hospital_id ? String(user.hospital_id) : hid);
+    try {
+      const [sum, hs, ambs, disp, vs, ftasks, pts, als, ns, rt] = await Promise.all([
+        api("/summary"), api("/hospitals"), api("/ambulances"), api("/active-dispatches"),
+        api("/visits"), api("/followup-tasks"), api("/patients"), api(`/alerts?all=${showAllAlerts ? 1 : 0}`),
+        api("/nurses"), api("/realtime/status"),
+      ]);
+      setRtStatus(rt);
+      if (chimeOn && prevHighAlertsRef.current !== null && sum.high_alerts > prevHighAlertsRef.current) {
+        playHighAlertChime(); toast("New High-severity recovery alert received!", "error");
+        if (window.Notification && Notification.permission === "granted") new Notification("CarePath High Alert", { body: "Critical recovery vitals logged." });
+      }
+      prevHighAlertsRef.current = sum.high_alerts;
+      setSummary(sum); setHospitals(hs); setAmbulances(ambs); setDispatches(disp);
+      setVisits(vs); setTasks(ftasks); setPatients(pts); setAlerts(als); setNurses(ns);
+      if (vs.length && !fhirVisitId) setFhirVisitId(String(vs[0].visit_id));
+      if (user.role === "patient" && vs.length && !selectedVisitId) {
+        const dv = vs.find(v => v.discharge) || vs[0];
+        setSelectedVisitId(String(dv.visit_id)); setLogForm(l => ({ ...l, visit_id: String(dv.visit_id) }));
+      }
+      const chosen = activeHid || (hs[0]?.hospital_id ? String(hs[0].hospital_id) : "");
+      if (!activeHid && chosen) setHid(chosen);
+      if (chosen) {
+        const [q, det] = await Promise.all([api(`/hospitals/${chosen}/queue`), api(`/hospitals/${chosen}/details`)]);
+        setQueue(q); setHDetails(det);
+      }
+      if (["admin", "staff", "nurse", "dispatcher"].includes(user.role)) {
+        api("/audit-logs").then(setAuditLogs).catch(() => {});
+      }
+      if (["admin", "staff", "nurse"].includes(user.role)) {
+        api("/fhir/logs").then(setFhirLogs).catch(() => {});
+      }
+    } catch (err) {
+      if (err.message.includes("sign in")) setUser(null); else toast(err.message, "error");
+    }
+  }, [user, hid, showAllAlerts, chimeOn, selectedVisitId, fhirVisitId, toast]);
+
+  useEffect(() => { if (user) refreshAll(); }, [user, showAllAlerts]);
+
+  useEffect(() => {
+    if (!user) return;
+    let ws, timer, stopped = false;
+    const connect = () => {
+      ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+      ws.onopen = () => { setLiveOk(true); refreshAll(); };
+      ws.onmessage = () => refreshAll();
+      ws.onclose = () => { setLiveOk(false); if (!stopped) timer = setTimeout(connect, 2500); };
+    };
+    connect();
+    return () => { stopped = true; clearTimeout(timer); if (ws) ws.close(); };
+  }, [user, refreshAll]);
+
+  useEffect(() => {
+    if (tab === "analytics") {
+      api("/analytics").then(setAnalytics).catch(() => {});
+      api("/ops-analytics").then(setOps).catch(() => {});
+    }
+  }, [tab, visits, alerts, dispatches]);
+
+  useEffect(() => {
+    if (user && hid) {
+      Promise.all([api(`/hospitals/${hid}/queue`), api(`/hospitals/${hid}/details`)])
+        .then(([q, det]) => { setQueue(q); setHDetails(det); }).catch(() => {});
+    }
+  }, [user, hid]);
+
+  useEffect(() => {
+    if (user && selectedVisitId) api(`/visits/${selectedVisitId}/logs`).then(setVisitDetail).catch(() => setVisitDetail(null));
+    else setVisitDetail(null);
+  }, [user, selectedVisitId, visits]);
+
+  // Leaflet Map
+  useEffect(() => {
+    if (!user || tab !== "reach" || !mapDiv.current) return;
+    if (!mapRef.current) {
+      const m = L.map(mapDiv.current, { preferCanvas: true }).setView([form.lat, form.lon], 11);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(m);
+      m.on("click", e => setForm(f => ({ ...f, lat: Number(e.latlng.lat.toFixed(5)), lon: Number(e.latlng.lng.toFixed(5)) })));
+      layersRef.current.hospitals = L.layerGroup().addTo(m);
+      layersRef.current.route = L.layerGroup().addTo(m);
+      layersRef.current.ambulances = L.layerGroup().addTo(m);
+      layersRef.current.origin = L.layerGroup().addTo(m);
+      mapRef.current = m;
+    }
+    setTimeout(() => mapRef.current && mapRef.current.invalidateSize(), 60);
+    return () => { if (tab !== "reach" && mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
+  }, [user, tab]);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !layersRef.current.hospitals) return;
+    layersRef.current.hospitals.clearLayers();
+    const recIds = new Set((res?.options || []).map(o => o.hospital_id));
+    hospitals.forEach(o => {
+      if (mapFreeOnly && o.free_beds === 0) return;
+      if (mapSpecFilter !== "All" && !o.specialists.some(s => s.speciality === mapSpecFilter && s.on_duty)) return;
+      const isTop = res?.options?.[0]?.hospital_id === o.hospital_id;
+      const isRec = recIds.has(o.hospital_id);
+      const restricted = o.restrictions?.length > 0;
+      const color = isTop ? "#0284c7" : isRec ? "#0f766e" : restricted ? "#7c3aed" : o.free_beds === 0 ? "#94a3b8" : o.occupancy >= 70 ? "#d97706" : "#16a34a";
+      L.circleMarker([o.lat, o.lon], { radius: isTop ? 11 : isRec ? 9 : 6.2, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.92 })
+        .bindTooltip(`<b>${o.name}</b><br>Free: ${o.free_beds}/${o.total_beds} · Q:${o.queue_count} · Cap: ${o.freshness}${restricted ? "<br><b>RESTRICTED</b>" : ""}`)
+        .addTo(layersRef.current.hospitals);
+    });
+    layersRef.current.origin.clearLayers();
+    L.circleMarker([form.lat, form.lon], { radius: 9, color: "#fff", weight: 2.5, fillColor: "#dc2626", fillOpacity: 1 })
+      .bindTooltip("Emergency pickup location").addTo(layersRef.current.origin);
+    layersRef.current.route.clearLayers();
+    const opt = (res?.options || []).find(o => o.hospital_id === selectedRouteId) || res?.options?.[0];
+    if (opt?.coords?.length >= 2) {
+      const line = L.polyline(opt.coords, { color: "#0284c7", weight: 4.5, opacity: 0.85, dashArray: String(opt.route_source).startsWith("straight") ? "8,6" : null }).addTo(layersRef.current.route);
+      m.fitBounds(line.getBounds(), { padding: [36, 36] });
+    }
+    layersRef.current.ambulances.clearLayers();
+    dispatches.forEach(d => {
+      if (d.coords?.length >= 2) L.polyline(d.coords, { color: "#0f766e", weight: 2.5, opacity: 0.55, dashArray: "6,6" }).addTo(layersRef.current.ambulances);
+      const pt = d.amb_lat != null ? [d.amb_lat, d.amb_lon] : d.coords?.[0];
+      if (pt) L.marker(pt, { icon: L.divIcon({ className: "amb-marker", html: "🚑", iconSize: [24, 24], iconAnchor: [12, 12] }) })
+        .bindTooltip(`<b>${d.callsign || "Ambulance"}</b> · ${d.patient_name}<br>→ ${d.hospital_name}${d.seconds_since_gps != null ? `<br>GPS: ${d.seconds_since_gps}s ago` : ""}`)
+        .addTo(layersRef.current.ambulances);
+    });
+  }, [hospitals, form.lat, form.lon, res, selectedRouteId, dispatches, tab, mapSpecFilter, mapFreeOnly]);
+
+  if (user === undefined) return h("div", { className: "auth-wrap" }, h("div", { className: "muted" }, "Loading CarePath…"));
+  if (!user) return h(LoginScreen, { onLogin: u => { setUser(u); setTab(ROLE_TABS[u.role]?.[0] || "reach"); if (u.hospital_id) setHid(String(u.hospital_id)); prevHighAlertsRef.current = null; } });
+
+  const allowedTabs = ROLE_TABS[user.role] || ["reach"];
+  const can = (...roles) => roles.includes(user.role);
+  const availAmbulances = ambulances.filter(a => a.status === "available");
+  const activeHospital = hospitals.find(o => String(o.hospital_id) === String(hid));
+  const filteredPatients = patients.filter(p => `${p.patient_id} ${p.name || ""} ${p.phone || ""}`.toLowerCase().includes(patientSearch.toLowerCase()));
+
+  // Handlers
+  const useMyLocation = () => navigator.geolocation?.getCurrentPosition(
+    pos => { setForm(f => ({ ...f, lat: Number(pos.coords.latitude.toFixed(5)), lon: Number(pos.coords.longitude.toFixed(5)) })); toast("Pickup updated from GPS.", "success"); },
+    () => toast("Location denied — click on the map instead.", "warn")
+  );
+  const findHospitals = async () => {
+    setRouting(true);
+    try {
+      const d = await api("/emergency", "POST", { ...form, age: form.age ? Number(form.age) : null, patient_id: form.patient_id ? Number(form.patient_id) : null, urgency: Number(form.urgency), lat: Number(form.lat), lon: Number(form.lon), required_capability: form.required_capability || null });
+      setRes(d); setSelectedRouteId(d.options[0]?.hospital_id || null);
+      toast(d.options.length ? `Found ${d.options.length} eligible hospital(s).` : "No eligible hospital found.", d.options.length ? "success" : "warn");
+      refreshAll();
+    } catch (e) { toast(e.message, "error"); } finally { setRouting(false); }
+  };
+  const reserveBed = async (opt, idx) => {
+    try {
+      const reason = idx > 0 ? (overrideReasons[opt.hospital_id] || "").trim() : "";
+      const d = await api(`/emergency/${res.request_id}/reserve`, "POST", { hospital_id: opt.hospital_id, ambulance_id: selectedAmbId ? Number(selectedAmbId) : null, hold_minutes: Number(holdMinutes), override_reason: reason });
+      toast(d.message, "success"); setRes(null); setOverrideReasons({}); setSelectedAmbId("");
+      if (!user.hospital_id) setHid(String(opt.hospital_id));
+      refreshAll();
+    } catch (e) { toast(e.message, "error"); }
+  };
+  const acceptTransfer = async eid => { try { const d = await api(`/queue/${eid}/accept`, "POST"); toast(d.message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const rejectTransfer = async eid => {
+    const reason = (declineNotes[eid] || "").trim();
+    if (!reason) return toast("Enter a decline reason first.", "warn");
+    try { const d = await api(`/queue/${eid}/reject`, "POST", { reason }); toast(d.message, "warn"); refreshAll(); } catch (e) { toast(e.message, "error"); }
+  };
+  const reassignTransfer = async eid => {
+    const newHid = Number(reassignTargets[eid]);
+    const reason = (reassignReasons[eid] || "").trim();
+    if (!newHid || !reason) return toast("Pick a destination hospital and enter a reassignment reason.", "warn");
+    try { const d = await api(`/queue/${eid}/reassign`, "POST", { new_hospital_id: newHid, reason }); toast(d.message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); }
+  };
+  const confirmHandover = async (eid, note = "Handover confirmed") => { try { const d = await api(`/queue/${eid}/handover`, "POST", { note }); toast(d.message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const reassessUrgency = async (eid, oldU) => {
+    const newU = prompt(`Reassess urgency (1=Immediate .. 5=Non-urgent). Current: ${oldU}`, String(Math.max(1, oldU - 1)));
+    if (!newU) return;
+    const note = prompt("Clinical reason for urgency change:", "Condition deteriorated during wait");
+    if (!note) return;
+    try { const d = await api(`/queue/${eid}/reassess`, "POST", { urgency: Number(newU), note }); toast(d.message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); }
+  };
+  const simGps = async aid => { try { const d = await api(`/ambulances/${aid}/simulate-step`, "POST"); toast(d.message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const setAmbStatus = async (aid, status) => { try { const d = await api(`/ambulances/${aid}/status`, "POST", { status }); toast(d.message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const cancelDispatch = async eid => { try { const d = await api(`/queue/${eid}/cancel`, "POST"); toast(d.message, "info"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const moveQueue = async (entry, status) => {
+    try {
+      const d = await api(`/queue/${entry.entry_id}`, "PATCH", { status });
+      if (d.visit_id) { toast(`Consultation started — Visit #${d.visit_id} created.`, "success"); setSelectedVisitId(String(d.visit_id)); setLogForm(l => ({ ...l, visit_id: String(d.visit_id) })); }
+      else toast(`Status updated to ${status}.`, "success");
+      refreshAll();
+    } catch (e) { toast(e.message, "error"); }
+  };
+  const updateBedStatus = async (bid, status) => { try { toast((await api(`/beds/${bid}`, "PATCH", { status })).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const addBed = async () => { try { toast((await api(`/hospitals/${hid}/beds`, "POST", { type: newBedType })).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const deleteBed = async bid => { try { toast((await api(`/beds/${bid}`, "DELETE")).message, "info"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const confirmCap = async () => { try { toast((await api(`/hospitals/${hid}/confirm-capacity`, "POST")).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const toggleCapability = async (cap, active) => { try { toast((await api(`/hospitals/${hid}/capabilities`, "POST", { capability: cap, active })).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const addRestriction = async () => {
+    if (!newRestr.reason.trim()) return toast("Enter a restriction reason.", "warn");
+    try { toast((await api(`/hospitals/${hid}/restrictions`, "POST", { ...newRestr, hours: Number(newRestr.hours) })).message, "warn"); setNewRestr(r => ({ ...r, reason: "" })); refreshAll(); } catch (e) { toast(e.message, "error"); }
+  };
+  const liftRestriction = async rid => { try { toast((await api(`/restrictions/${rid}`, "DELETE")).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const addSpecialist = async () => { try { toast((await api(`/hospitals/${hid}/specialists`, "POST", { ...newSpec, duty_start: Number(newSpec.duty_start), duty_end: Number(newSpec.duty_end) })).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const saveSpecShift = async (sid, ds, de) => { try { toast((await api(`/specialists/${sid}`, "PATCH", { duty_start: Number(ds), duty_end: Number(de) })).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const dischargeVisit = async vid => { try { toast((await api(`/visits/${vid}/discharge`, "POST")).message, "success"); setSelectedVisitId(String(vid)); setLogForm(l => ({ ...l, visit_id: String(vid) })); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const saveLog = async () => {
+    if (!logForm.visit_id) return toast("Select a discharged visit first.", "warn");
+    try {
+      const d = await api("/recovery-logs", "POST", { visit_id: Number(logForm.visit_id), temperature: Number(logForm.temperature), pulse: Number(logForm.pulse), oxygen: Number(logForm.oxygen), pain: Number(logForm.pain), mobility: logForm.mobility });
+      toast(d.message, d.alert ? (d.alert.level === "High" ? "error" : "warn") : "success"); refreshAll();
+    } catch (e) { toast(e.message, "error"); }
+  };
+  const assignAlert = async (aid, nurse) => { try { toast((await api(`/alerts/${aid}/assign`, "POST", { assigned_to: nurse })).message, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const escalateAlert = async aid => { try { toast((await api(`/alerts/${aid}/escalate`, "POST")).message, "warn"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const respondAlert = async (aid, note) => { try { await api(`/alerts/${aid}`, "PATCH", { nurse_response: (note || nurseNotes[aid] || "Reviewed").trim() }); toast(`Alert #${aid} resolved.`, "success"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const reroutePatient = (pid, name) => { setForm(f => ({ ...f, patient_id: String(pid), name: name || "" })); setRes(null); setTab("reach"); toast(`Loaded Patient #${pid} (${name}) into Routing.`, "info"); };
+  const previewFhir = async () => { if (!fhirVisitId) return; try { setFhirBundle(await api(`/fhir/visit/${fhirVisitId}/bundle`)); toast("FHIR R4 Bundle generated.", "success"); } catch (e) { toast(e.message, "error"); } };
+  const pushFhir = async dryRun => { if (!fhirVisitId) return; try { const d = await api(`/fhir/visit/${fhirVisitId}/sync`, "POST", { target_url: fhirUrl || null, dry_run: dryRun }); toast(`${d.mode}: HTTP ${d.status_code} (${d.entries} resources)`, d.ok ? "success" : "error"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const expireHoldsNow = async () => { try { toast((await api("/holds/expire", "POST")).message, "info"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+  const toggleAutoGps = async () => { try { const d = await api("/realtime/toggle", "POST"); toast(d.message, "info"); refreshAll(); } catch (e) { toast(e.message, "error"); } };
+
+  return h("div", null,
+    h("header", { className: "header" },
+      h("div", { className: "brand" },
+        h("div", { className: "logo" }, "C+"),
+        h("div", null, h("h1", null, "CarePath"), h("p", null, "Hospital Coordination · Ambulance Ops · Smart Routing · Recovery & Audit"))
+      ),
+      h("div", { className: "header-actions" },
+        h("span", { className: "live-pill" }, h("span", { className: `dot ${liveOk ? "" : "off"}` }), `${user.full_name} · ${user.role}${user.hospital_id ? " (H#" + user.hospital_id + ")" : ""} · ${summary?.db_mode || ""}`),
+        can("admin", "dispatcher", "crew") && h("button", { className: "btn btn-sm btn-ghost", onClick: toggleAutoGps }, rtStatus?.auto_gps ? "Auto-Sim: ON" : "Auto-Sim: OFF"),
+        can("admin", "nurse") && h("button", { className: "btn btn-sm btn-ghost", onClick: () => setChimeOn(c => !c) }, chimeOn ? "Alerts: ON" : "Alerts: OFF"),
+        can("admin") && h("button", { className: "btn btn-sm btn-ghost", onClick: async () => { toast((await api("/demo/seed-sample", "POST")).message, "success"); setRes(null); refreshAll(); } }, "Load Demo"),
+        can("admin") && h("button", { className: "btn btn-sm btn-ghost", onClick: async () => { toast((await api("/demo/reset", "POST")).message, "info"); setRes(null); refreshAll(); } }, "Reset DB"),
+        h("button", { className: "btn btn-sm btn-ghost", onClick: async () => { await api("/auth/logout", "POST").catch(() => {}); setUser(null); setRes(null); setPrintDetail(null); } }, "Sign Out")
+      )
+    ),
+
+    h("main", { className: "container" },
+      summary && h("div", { className: "kpis" },
+        h("div", { className: "kpi good" }, h("div", { className: "label" }, "Free Beds"), h("div", { className: "value" }, summary.free_beds), h("div", { className: "sub" }, `of ${summary.total_beds} (${summary.hospitals} hospitals)`)),
+        h("div", { className: "kpi warn" }, h("div", { className: "label" }, "Pending Transfers"), h("div", { className: "value" }, summary.pending_transfers), h("div", { className: "sub" }, `${summary.active_queue} active queue`)),
+        h("div", { className: "kpi" }, h("div", { className: "label" }, "Open Visits"), h("div", { className: "value" }, summary.open_visits), h("div", { className: "sub" }, `${summary.followups} follow-up plans`)),
+        h("div", { className: `kpi ${summary.missed_followups > 0 ? "warn" : ""}` }, h("div", { className: "label" }, "Missed Check-ins"), h("div", { className: "value" }, summary.missed_followups), h("div", { className: "sub" }, "Scheduled follow-ups")),
+        h("div", { className: `kpi ${summary.open_alerts > 0 ? "alert" : ""}` }, h("div", { className: "label" }, "Open Alerts"), h("div", { className: "value" }, summary.open_alerts), h("div", { className: "sub" }, `${summary.high_alerts} high severity`))
+      ),
+
+      h("nav", { className: "tabs" },
+        [
+          ["reach", "1 · Reach (Routing)"],
+          ["wait", "2 · Wait (Hospital Ops)", summary?.pending_transfers || null],
+          ["crew", "Ambulance Crew", dispatches.length || null],
+          ["recover", user.role === "patient" ? "My Recovery" : "3 · Recover (Alerts)", summary?.open_alerts || null, true],
+          ["patients", "Patients", patients.length || null],
+          ["audit", "Audit & FHIR"],
+          ["analytics", "Analytics & Ops"],
+        ].filter(([id]) => allowedTabs.includes(id)).map(([id, label, count, isAlert]) =>
+          h("button", { key: id, className: `tab ${tab === id ? "active" : ""}`, onClick: () => setTab(id) },
+            label, count && user.role !== "patient" ? h("span", { className: `badge ${isAlert ? "b-red" : "b-blue"}` }, count) : null)
+        )
+      ),
+
+      // TAB 1: REACH
+      tab === "reach" && h("div", { className: "grid-2" },
+        h("div", null,
+          h("div", { className: "card" },
+            h("h2", null, "Emergency Dispatch Request"),
+            h("p", { className: "desc" }, "Traffic-aware ETA, queue-at-arrival prediction, hospital capabilities, restrictions, timed bed holds & ambulance assignment."),
+            h("div", { className: "form-grid" },
+              h("label", { className: "field" }, "Patient Name", h("input", { value: form.name, onChange: e => setForm({ ...form, name: e.target.value }) })),
+              h("label", { className: "field" }, "Returning Patient ID (blank if new)", h("input", { type: "number", value: form.patient_id, onChange: e => setForm({ ...form, patient_id: e.target.value }) })),
+              h("label", { className: "field" }, "Age", h("input", { type: "number", value: form.age, onChange: e => setForm({ ...form, age: e.target.value }) })),
+              h("label", { className: "field" }, "Urgency", h("select", { value: form.urgency, onChange: e => setForm({ ...form, urgency: e.target.value }) }, Object.entries(URGENCY_LABELS).map(([k, [l]]) => h("option", { key: k, value: k }, `${k} · ${l}`)))),
+              h("label", { className: "field" }, "Bed Type", h("select", { value: form.bed_type, onChange: e => setForm({ ...form, bed_type: e.target.value }) }, ["ICU", "General", "Emergency"].map(o => h("option", { key: o }, o)))),
+              h("label", { className: "field" }, "Speciality", h("select", { value: form.speciality, onChange: e => setForm({ ...form, speciality: e.target.value }) }, ["Cardiology", "Neurology", "Orthopedics", "General"].map(o => h("option", { key: o }, o)))),
+              h("label", { className: "field" }, "Required Capability", h("select", { value: form.required_capability, onChange: e => setForm({ ...form, required_capability: e.target.value }) }, h("option", { value: "" }, "Any capability"), CAPABILITIES.map(c => h("option", { key: c, value: c }, c)))),
+              h("label", { className: "field" }, "Timed Bed Hold", h("select", { value: holdMinutes, onChange: e => setHoldMinutes(e.target.value) }, [5, 10, 15, 30].map(m => h("option", { key: m, value: m }, `${m} minutes`)))),
+              h("label", { className: "field full" }, "Assign Available Ambulance", h("select", { value: selectedAmbId, onChange: e => setSelectedAmbId(e.target.value) },
+                h("option", { value: "" }, "None / external ambulance"),
+                availAmbulances.map(a => h("option", { key: a.ambulance_id, value: a.ambulance_id }, `${a.callsign} — ${a.crew_name}`))
+              ))
+            ),
+            h("div", { className: "btn-row" },
+              h("button", { className: "btn", onClick: findHospitals, disabled: routing }, routing ? "Scoring…" : "Find Best Hospitals"),
+              h("button", { className: "btn btn-outline btn-sm", onClick: useMyLocation }, "Use My Location"),
+              h("button", { className: "btn btn-outline btn-sm", onClick: expireHoldsNow }, "Expire Timed Holds")
+            )
+          ),
+
+          res && h("div", { className: "card" },
+            h("h2", null, `Eligible Hospitals for ${res.patient.name} (ID #${res.patient_id})`),
+            res.history?.length > 0 && h("div", { style: { marginBottom: 8, padding: "7px 10px", background: "#eff6ff", borderRadius: 8, fontSize: 12 } }, h("b", null, `Visit history (${res.history.length}): `), res.history.map(v => `#${v.visit_id} ${v.hospital_name}`).join(" · ")),
+            res.options.length === 0
+              ? h("div", { className: "empty" }, "No unrestricted hospital matches the bed, specialist, and capability requirements.")
+              : res.options.map((o, i) => h("div", { key: o.hospital_id, className: `option-card ${i === 0 ? "top" : ""}` },
+                h("div", { className: "option-head" },
+                  h("div", null,
+                    h("b", null, `#${i + 1} · ${o.name} `),
+                    i === 0 && h("span", { className: "badge b-blue" }, "Best Match"), " ",
+                    h("span", { className: `badge ${freshBadge(o.freshness)}` }, `Cap: ${o.freshness}`),
+                    h("div", { className: "muted" }, `ETA ~${o.travel}m + Wait ~${o.predicted_wait}m = ~${o.estimated_total}m · Queue now ${o.queue} → ~${o.queue_at_arrival} at arrival`)
+                  ),
+                  h("div", { className: "score-num" }, o.score.toFixed(2))
+                ),
+                h("div", { className: "reasons" }, o.reasons.map(r => h("span", { key: r, className: "badge b-teal" }, r))),
+                i > 0 && h("input", { placeholder: "Manual override reason (required if not #1)…", value: overrideReasons[o.hospital_id] || "", onChange: e => setOverrideReasons({ ...overrideReasons, [o.hospital_id]: e.target.value }), style: { marginBottom: 6 } }),
+                h("div", { className: "btn-row", style: { marginTop: 4 } },
+                  h("button", { className: "btn btn-sm btn-teal", onClick: () => reserveBed(o, i) }, `Hold Bed (${holdMinutes}m) & Dispatch`),
+                  h("button", { className: "btn btn-sm btn-outline", onClick: () => setSelectedRouteId(o.hospital_id) }, selectedRouteId === o.hospital_id ? "Route Shown" : "Preview Route")
+                )
+              ))
+          ),
+
+          dispatches.length > 0 && h("div", { className: "card" },
+            h("h2", null, `Active Transfers & Dispatches (${dispatches.length})`),
+            dispatches.map(d => h("div", { key: d.entry_id, className: `dispatch-card ${d.transfer_status === "rejected" ? "rejected" : ""}` },
+              h("div", { className: "option-head" },
+                h("div", null,
+                  h("b", null, `🚑 ${d.callsign || "Unassigned"} · ${d.patient_name}`),
+                  h("div", { className: "muted" }, `→ ${d.hospital_name} · ${d.bed_type || "Bed"} #${d.bed_id || "—"}`),
+                  d.seconds_since_gps != null && h("div", { className: "muted" }, `Last GPS update: ${d.seconds_since_gps}s ago`),
+                  d.decline_reason && h("div", { style: { color: "var(--red)", fontSize: 12, fontWeight: 600 } }, `Declined: ${d.decline_reason}`)
+                ),
+                h("div", { style: { textAlign: "right" } },
+                  h("span", { className: `badge ${d.transfer_status === "accepted" ? "b-green" : d.transfer_status === "rejected" ? "b-red" : "b-purple"}` }, d.transfer_status.replaceAll("_", " ")),
+                  d.hold_expires_at && h("div", { className: "muted" }, `Hold: ${holdLeft(d.hold_expires_at)}`)
+                )
+              ),
+              h("div", { className: "btn-row" },
+                d.ambulance_id && h("button", { className: "btn btn-sm btn-outline", onClick: () => simGps(d.ambulance_id) }, "Simulate GPS Step"),
+                h("button", { className: "btn btn-sm btn-danger", onClick: () => cancelDispatch(d.entry_id) }, "Cancel & Free Bed")
+              ),
+              h("div", { className: "btn-row", style: { marginTop: 6 } },
+                h("select", { style: { maxWidth: 200 }, value: reassignTargets[d.entry_id] || "", onChange: e => setReassignTargets({ ...reassignTargets, [d.entry_id]: e.target.value }) },
+                  h("option", { value: "" }, "Reassign to hospital…"),
+                  hospitals.slice(0, 40).filter(x => x.hospital_id !== d.hospital_id && x.free_beds > 0).map(x => h("option", { key: x.hospital_id, value: x.hospital_id }, `${x.name} (${x.free_beds} free)`))
+                ),
+                h("input", { style: { maxWidth: 180 }, placeholder: "Reassign reason…", value: reassignReasons[d.entry_id] || "", onChange: e => setReassignReasons({ ...reassignReasons, [d.entry_id]: e.target.value }) }),
+                h("button", { className: "btn btn-sm btn-amber", onClick: () => reassignTransfer(d.entry_id) }, "Reassign")
+              )
+            ))
+          )
+        ),
+        h("div", { className: "card" },
+          h("div", { className: "option-head", style: { marginBottom: 8 } },
+            h("h2", null, "Live Bengaluru Hospital Map"),
+            h("div", { className: "btn-row", style: { marginTop: 0 } },
+              h("select", { style: { width: "auto" }, value: mapSpecFilter, onChange: e => setMapSpecFilter(e.target.value) }, ["All", "Cardiology", "Neurology", "Orthopedics", "General"].map(s => h("option", { key: s, value: s }, s === "All" ? "All specialities" : `${s} on duty`))),
+              h("label", { style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12 } }, h("input", { type: "checkbox", style: { width: "auto" }, checked: mapFreeOnly, onChange: e => setMapFreeOnly(e.target.checked) }), "Free only")
+            )
+          ),
+          h("div", { id: "map", ref: mapDiv }),
+          h("div", { className: "disclaimer" }, "Blue/Teal = top matches · Green = free · Amber = ≥70% full · Purple = restricted unit · Gray = full · Red = pickup · 🚑 = GPS ambulance.")
+        )
+      ),
+
+      // TAB 2: WAIT (HOSPITAL OPS)
+      tab === "wait" && h("div", null,
+        h("div", { className: "card" },
+          h("div", { className: "option-head" },
+            h("div", null,
+              h("h2", null, "Hospital Coordination, Queue & Capacity"),
+              h("p", { className: "desc", style: { marginBottom: 0 } }, user.hospital_id ? `Your staff login is scoped to Hospital #${user.hospital_id}.` : "Admin can manage all hospitals.")
+            ),
+            h("div", { className: "btn-row", style: { marginTop: 0 } },
+              h("select", { style: { minWidth: 250 }, disabled: user.role === "staff" && user.hospital_id != null, value: hid, onChange: e => setHid(e.target.value) },
+                hospitals.map(o => h("option", { key: o.hospital_id, value: o.hospital_id }, `${o.name} (${o.free_beds}/${o.total_beds} free · Q:${o.queue_count})`))),
+              h("button", { className: "btn btn-sm btn-teal", onClick: confirmCap }, "Confirm Capacity Now"),
+              h("a", { className: "btn btn-sm btn-outline", href: "/export/queue" }, "Export CSV")
+            )
+          ),
+          activeHospital && h("div", { className: "btn-row", style: { marginTop: 10 } },
+            h("span", { className: "badge b-green" }, `Free: ${activeHospital.free_beds}/${activeHospital.total_beds}`),
+            h("span", { className: "badge b-amber" }, `Occupancy: ${activeHospital.occupancy}%`),
+            h("span", { className: `badge ${freshBadge(activeHospital.freshness)}` }, `Capacity ${activeHospital.freshness} (${activeHospital.freshness_mins ?? "?"}m ago)`)
+          )
+        ),
+
+        h("div", { className: "card" },
+          h("h2", null, "Incoming Transfers & Priority Queue"),
+          queue.length === 0 ? h("div", { className: "empty" }, "No patients in queue at this hospital.") :
+          h("div", { className: "table-wrap" },
+            h("table", null,
+              h("thead", null, h("tr", null, ["Patient / Amb", "Urgency & Aging", "Transfer / Hold", "Status", "Wait", "Actions"].map(t => h("th", { key: t }, t)))),
+              h("tbody", null, queue.map(e => {
+                const [ul, uc] = URGENCY_LABELS[e.urgency] || ["—", "b-gray"];
+                return h("tr", { key: e.entry_id, className: e.overdue_review ? "overdue" : "" },
+                  h("td", null, h("b", null, e.name), h("div", { className: "muted" }, `${e.bed_type || "Bed"} · ${e.callsign || "No amb"}`)),
+                  h("td", null, h("span", { className: `badge ${uc}` }, `${e.urgency} · ${ul}`), h("div", { className: "muted" }, `Waiting ${e.waiting_minutes}m`), e.overdue_review && h("span", { className: "badge b-red" }, "OVERDUE REVIEW")),
+                  h("td", null, h("span", { className: `badge ${e.transfer_status === "accepted" ? "b-green" : e.transfer_status === "rejected" ? "b-red" : "b-purple"}` }, e.transfer_status.replaceAll("_", " ")), e.hold_expires_at && h("div", { className: "muted" }, `Hold: ${holdLeft(e.hold_expires_at)}`)),
+                  h("td", null, e.status, e.handover_at && h("div", { className: "muted" }, "Handover ✓")),
+                  h("td", null, e.status === "consulting" ? "In care" : `~${e.wait}m`),
+                  h("td", null,
+                    h("div", { className: "btn-row", style: { marginTop: 0 } },
+                      e.transfer_status === "pending_acceptance" && h("button", { className: "btn btn-sm btn-teal", onClick: () => acceptTransfer(e.entry_id) }, "Accept"),
+                      e.transfer_status === "pending_acceptance" && h("input", { placeholder: "Decline reason", value: declineNotes[e.entry_id] || "", onChange: ev => setDeclineNotes({ ...declineNotes, [e.entry_id]: ev.target.value }), style: { width: 120, padding: "3px 6px", fontSize: 11.5 } }),
+                      e.transfer_status === "pending_acceptance" && h("button", { className: "btn btn-sm btn-danger", onClick: () => rejectTransfer(e.entry_id) }, "Decline"),
+                      e.status !== "consulting" && !e.handover_at && h("button", { className: "btn btn-sm btn-purple", onClick: () => confirmHandover(e.entry_id) }, "Handover"),
+                      e.status !== "consulting" && h("button", { className: "btn btn-sm btn-outline", onClick: () => reassessUrgency(e.entry_id, e.urgency) }, "Reassess"),
+                      e.status === "incoming" && h("button", { className: "btn btn-sm btn-outline", onClick: () => moveQueue(e, "waiting") }, "Arrived"),
+                      e.status !== "consulting" && h("button", { className: "btn btn-sm", onClick: () => moveQueue(e, "consulting") }, "Start Consult"),
+                      e.status === "consulting" && e.visit_id && h("button", { className: "btn btn-sm btn-teal", onClick: () => dischargeVisit(e.visit_id) }, `Discharge #${e.visit_id}`)
+                    )
+                  )
+                );
+              }))
+            )
+          )
+        ),
+
+        hDetails && h("div", { className: "grid-equal" },
+          h("div", { className: "card" },
+            h("div", { className: "option-head" },
+              h("h2", null, "Beds & Capabilities"),
+              h("div", { className: "btn-row", style: { marginTop: 0 } },
+                h("select", { style: { width: "auto" }, value: newBedType, onChange: e => setNewBedType(e.target.value) }, ["ICU", "General", "Emergency"].map(t => h("option", { key: t }, t))),
+                h("button", { className: "btn btn-sm btn-teal", onClick: addBed }, "+ Add Bed")
+              )
+            ),
+            h("h3", null, "Hospital Capability Profile"),
+            h("div", { className: "cap-grid" },
+              CAPABILITIES.map(cap => {
+                const active = (hDetails.capabilities || []).some(c => c.capability === cap && c.active);
+                return h("button", { key: cap, className: `cap-btn ${active ? "on" : ""}`, onClick: () => toggleCapability(cap, !active) }, `${active ? "✓ " : "+ "}${cap}`);
+              })
+            ),
+            h("h3", null, `Beds (${hDetails.beds.length})`),
+            h("div", { className: "bed-grid" },
+              hDetails.beds.map(b => h("div", { key: b.bed_id, className: `bed-tile ${b.status}` },
+                h("div", { style: { display: "flex", justifyContent: "space-between" } }, h("b", null, `${b.type} #${b.bed_id}`), !["occupied", "reserved", "held"].includes(b.status) && h("button", { className: "btn btn-sm btn-outline", style: { padding: "0 5px" }, onClick: () => deleteBed(b.bed_id) }, "×")),
+                h("select", { value: b.status, onChange: e => updateBedStatus(b.bed_id, e.target.value) }, ["free", "held", "reserved", "occupied", "maintenance"].map(s => h("option", { key: s }, s)))
+              ))
+            )
+          ),
+          h("div", { className: "card" },
+            h("h2", null, "Temporary Service Restrictions"),
+            h("p", { className: "desc" }, "Mark a unit full or closed to automatically divert new transfers away."),
+            h("div", { className: "form-grid" },
+              h("label", { className: "field" }, "Unit", h("select", { value: newRestr.unit, onChange: e => setNewRestr({ ...newRestr, unit: e.target.value }) }, ["ALL", "ICU", "General", "Emergency", "Cardiology", "Neurology", "Orthopedics"].map(u => h("option", { key: u }, u)))),
+              h("label", { className: "field" }, "Status", h("select", { value: newRestr.status, onChange: e => setNewRestr({ ...newRestr, status: e.target.value }) }, ["closed", "full", "restricted"].map(s => h("option", { key: s }, s)))),
+              h("label", { className: "field" }, "Duration (hours)", h("input", { type: "number", min: 1, max: 168, value: newRestr.hours, onChange: e => setNewRestr({ ...newRestr, hours: e.target.value }) })),
+              h("label", { className: "field" }, "Reason", h("input", { placeholder: "e.g. Ventilator maintenance", value: newRestr.reason, onChange: e => setNewRestr({ ...newRestr, reason: e.target.value }) }))
+            ),
+            h("button", { className: "btn btn-sm btn-amber", style: { marginTop: 8 }, onClick: addRestriction }, "Activate Restriction"),
+            (hDetails.restrictions || []).map(r => h("div", { key: r.restriction_id, className: "dispatch-card rejected", style: { marginTop: 8 } },
+              h("div", { className: "option-head" }, h("div", null, h("b", null, `${r.unit} — ${r.status.toUpperCase()}`), h("div", { className: "muted" }, `${r.reason} · until ${fmtTime(r.until_at)}`)), h("button", { className: "btn btn-sm btn-outline", onClick: () => liftRestriction(r.restriction_id) }, "Lift"))
+            )),
+            h("h3", null, "Specialist Duty Shifts"),
+            hDetails.specialists.map(s => h("div", { key: s.specialist_id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 6, padding: "6px 8px", background: "#f8fafc", borderRadius: 8, border: "1px solid var(--line)" } },
+              h("div", null, h("b", null, s.speciality), " ", h("span", { className: `badge ${s.on_duty ? "b-teal" : "b-gray"}` }, s.on_duty ? "On" : "Off")),
+              h("div", { style: { display: "flex", gap: 4, alignItems: "center" } },
+                h("input", { id: `ds-${s.specialist_id}`, type: "number", defaultValue: s.duty_start, style: { width: 52, padding: "3px 5px" } }), "–",
+                h("input", { id: `de-${s.specialist_id}`, type: "number", defaultValue: s.duty_end, style: { width: 52, padding: "3px 5px" } }),
+                h("button", { className: "btn btn-sm btn-outline", onClick: () => saveSpecShift(s.specialist_id, document.getElementById(`ds-${s.specialist_id}`).value, document.getElementById(`de-${s.specialist_id}`).value) }, "Save")
+              )
+            )),
+            h("div", { className: "btn-row", style: { marginTop: 10 } },
+              h("select", { style: { width: "auto" }, value: newSpec.speciality, onChange: e => setNewSpec({ ...newSpec, speciality: e.target.value }) }, ["Cardiology", "Neurology", "Orthopedics", "General"].map(s => h("option", { key: s }, s))),
+              h("input", { type: "number", value: newSpec.duty_start, onChange: e => setNewSpec({ ...newSpec, duty_start: e.target.value }), style: { width: 54 } }), "–",
+              h("input", { type: "number", value: newSpec.duty_end, onChange: e => setNewSpec({ ...newSpec, duty_end: e.target.value }), style: { width: 54 } }),
+              h("button", { className: "btn btn-sm btn-teal", onClick: addSpecialist }, "+ Shift")
+            )
+          )
+        )
+      ),
+
+      // TAB 3: MOBILE AMBULANCE CREW
+      tab === "crew" && h("div", null,
+        h("div", { className: "card" },
+          h("h2", null, "Mobile Ambulance Crew Dashboard"),
+          h("p", { className: "desc" }, "Simulated GPS telemetry, live ETA updates, trip milestones, and patient handover confirmation."),
+          h("div", { className: "grid-equal" },
+            ambulances.map(a => h("div", { key: a.ambulance_id, className: `card`, style: { marginBottom: 0, background: a.assigned_entry_id ? "#f0f9ff" : "#f8fafc" } },
+              h("div", { className: "option-head" },
+                h("div", null, h("b", { style: { fontSize: 15 } }, `🚑 ${a.callsign}`), h("div", { className: "muted" }, a.crew_name)),
+                h("span", { className: `badge ${a.status === "available" ? "b-green" : "b-blue"}` }, a.status.replaceAll("_", " "))
+              ),
+              h("div", { className: "muted", style: { marginTop: 6 } }, `GPS: ${Number(a.lat).toFixed(4)}, ${Number(a.lon).toFixed(4)} · Last update: ${a.seconds_since_gps ?? "?"}s ago`),
+              a.assigned_entry_id
+                ? h("div", { style: { marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--line)" } },
+                  h("div", null, h("b", null, `Patient: ${a.patient_name}`), ` → ${a.hospital_name}`),
+                  h("div", { className: "muted" }, `Transfer: ${a.transfer_status} · ETA ~${Math.round(a.eta_minutes || 0)} min (${a.distance_km || "?"} km, ${a.route_source || "sim"})`),
+                  h("div", { className: "btn-row" },
+                    h("button", { className: "btn btn-sm", onClick: () => simGps(a.ambulance_id) }, "Ping Simulated GPS (+25%)"),
+                    h("button", { className: "btn btn-sm btn-outline", onClick: () => setAmbStatus(a.ambulance_id, "at_pickup") }, "At Pickup"),
+                    h("button", { className: "btn btn-sm btn-outline", onClick: () => setAmbStatus(a.ambulance_id, "en_route") }, "En Route"),
+                    h("button", { className: "btn btn-sm btn-outline", onClick: () => setAmbStatus(a.ambulance_id, "arrived") }, "Arrived"),
+                    h("button", { className: "btn btn-sm btn-teal", onClick: () => confirmHandover(a.assigned_entry_id, `Handed over by ${a.callsign}`) }, "Confirm Handover")
+                  )
+                )
+                : h("div", { className: "muted", style: { marginTop: 8 } }, "Standby — ready for dispatch.")
+            ))
+          )
+        )
+      ),
+
+      // TAB 4: RECOVER
+      tab === "recover" && h("div", null,
+        h("div", { className: "grid-equal" },
+          h("div", { className: "card" },
+            h("div", { className: "option-head", style: { marginBottom: 6 } },
+              h("h2", null, user.role === "patient" ? "My Visits & Follow-Up" : "Visits & Follow-Up Plans"),
+              can("admin", "staff", "nurse", "dispatcher") && h("a", { className: "btn btn-sm btn-outline", href: "/export/visits" }, "Export CSV")
+            ),
+            visits.length === 0 ? h("div", { className: "empty" }, "No visits yet.") :
+            h("table", null,
+              h("thead", null, h("tr", null, ["Visit", "Patient", "Status", "Actions"].map(t => h("th", { key: t }, t)))),
+              h("tbody", null, visits.map(v => h("tr", { key: v.visit_id, className: `visit-row ${String(selectedVisitId) === String(v.visit_id) ? "selected" : ""}`, onClick: () => { setSelectedVisitId(String(v.visit_id)); setLogForm(l => ({ ...l, visit_id: String(v.visit_id) })); } },
+                h("td", null, h("b", null, `#${v.visit_id}`)),
+                h("td", null, v.patient_name, h("div", { className: "muted" }, v.hospital_name)),
+                h("td", null, v.discharge ? h("span", { className: "badge b-green" }, "Discharged") : h("span", { className: "badge b-teal" }, "Open"), v.missed_tasks > 0 && h("span", { className: "badge b-amber", style: { marginLeft: 3 } }, `${v.missed_tasks} missed`)),
+                h("td", null, h("div", { className: "btn-row", style: { marginTop: 0 } },
+                  !v.discharge && can("admin", "staff") && h("button", { className: "btn btn-sm btn-teal", onClick: e => { e.stopPropagation(); dischargeVisit(v.visit_id); } }, "Discharge"),
+                  h("button", { className: "btn btn-sm btn-outline", onClick: async e => { e.stopPropagation(); setPrintDetail(await api(`/visits/${v.visit_id}/logs`)); } }, "Print Discharge Summary")
+                ))
+              )))
+            )
+          ),
+          can("admin", "nurse", "patient") && h("div", { className: "card" },
+            h("h2", null, "Log Daily Recovery Reading"),
+            h("div", { className: "form-grid" },
+              h("label", { className: "field full" }, "Visit ID", h("input", { type: "number", value: logForm.visit_id, onChange: e => setLogForm({ ...logForm, visit_id: e.target.value }) })),
+              h("label", { className: "field" }, "Temp (°F)", h("input", { type: "number", step: "0.1", value: logForm.temperature, onChange: e => setLogForm({ ...logForm, temperature: e.target.value }) })),
+              h("label", { className: "field" }, "Pulse (bpm)", h("input", { type: "number", value: logForm.pulse, onChange: e => setLogForm({ ...logForm, pulse: e.target.value }) })),
+              h("label", { className: "field" }, "SpO2 (%)", h("input", { type: "number", value: logForm.oxygen, onChange: e => setLogForm({ ...logForm, oxygen: e.target.value }) })),
+              h("label", { className: "field" }, "Mobility", h("select", { value: logForm.mobility, onChange: e => setLogForm({ ...logForm, mobility: e.target.value }) }, ["normal", "limited", "bedbound"].map(o => h("option", { key: o }, o)))),
+              h("label", { className: "field full" }, `Pain Score: ${logForm.pain}/10`, h("input", { type: "range", min: 0, max: 10, value: logForm.pain, onChange: e => setLogForm({ ...logForm, pain: e.target.value }) }))
+            ),
+            h("div", { className: "btn-row" },
+              h("button", { className: "btn", onClick: saveLog }, "Save Reading & Check"),
+              h("button", { className: "btn btn-sm btn-outline", onClick: () => setLogForm(l => ({ ...l, temperature: "98.4", pulse: "76", oxygen: "98", pain: "1", mobility: "normal" })) }, "Normal"),
+              h("button", { className: "btn btn-sm btn-outline", onClick: () => setLogForm(l => ({ ...l, temperature: "101.5", pulse: "108", oxygen: "94", pain: "8", mobility: "limited" })) }, "Fever"),
+              h("button", { className: "btn btn-sm btn-danger", onClick: () => setLogForm(l => ({ ...l, temperature: "103.8", pulse: "128", oxygen: "87", pain: "9", mobility: "bedbound" })) }, "Critical")
+            )
+          )
+        ),
+
+        visitDetail && h("div", { className: "grid-equal" },
+          h("div", { className: "card" },
+            h("div", { className: "option-head" }, h("h2", null, `Recovery Trend — ${visitDetail.visit.patient_name}`), h("button", { className: "btn btn-sm btn-outline", onClick: () => setPrintDetail(visitDetail) }, "Print Discharge Summary")),
+            h(VitalsChart, { logs: visitDetail.logs })
+          ),
+          h("div", { className: "card" },
+            h("h2", null, "Visit Timeline (Dispatch → Recovery)"),
+            h(TimelineList, { events: visitDetail.timeline })
+          )
+        ),
+
+        h("div", { className: "card" },
+          h("h2", null, "Scheduled Follow-Ups & Missed Check-ins"),
+          tasks.length === 0 ? h("div", { className: "empty" }, "No scheduled follow-up tasks.") :
+          h("div", { className: "btn-row", style: { marginTop: 6 } },
+            tasks.map(t => h("span", { key: t.task_id, className: `badge ${t.status === "completed" ? "b-green" : t.status === "missed" ? "b-red" : "b-blue"}` },
+              `${t.patient_name} · Day ${t.day_number}: ${t.status.toUpperCase()} (${fmtTime(t.due_at)})`))
+          )
+        ),
+
+        h("div", { className: "card" },
+          h("div", { className: "option-head", style: { marginBottom: 8 } },
+            h("h2", null, user.role === "patient" ? "My Alerts" : "Nurse Alert Center (Assignment & Escalation)"),
+            h("div", { className: "btn-row", style: { marginTop: 0 } },
+              can("admin", "staff", "nurse", "dispatcher") && h("a", { className: "btn btn-sm btn-outline", href: "/export/alerts" }, "Export CSV"),
+              h("label", { style: { display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5 } }, h("input", { type: "checkbox", style: { width: "auto" }, checked: showAllAlerts, onChange: e => setShowAllAlerts(e.target.checked) }), "Show resolved")
+            )
+          ),
+          alerts.length === 0 ? h("div", { className: "empty" }, "No open recovery alerts.") :
+          alerts.map(a => h("div", { key: a.alert_id, className: `alert-card ${a.nurse_response ? "resolved" : a.level === "High" ? "high" : ""}` },
+            h("div", { className: "option-head" },
+              h("div", null,
+                h("span", { className: `badge ${a.level === "High" ? "b-red" : "b-amber"}` }, `${a.level} Alert`), " ",
+                h("span", { className: `badge ${a.escalation_level > 1 ? "b-purple" : "b-gray"}` }, `L${a.escalation_level || 1}${a.escalation_level === 2 ? " Charge Nurse" : a.escalation_level === 3 ? " Physician" : ""}`), " ",
+                h("b", null, `${a.name} (Visit #${a.visit_id})`),
+                h("div", { className: "muted" }, `${a.reason} · Assigned: ${a.assigned_to || "unassigned"} · SLA: ${fmtTime(a.sla_due_at)}`),
+                a.nurse_response && h("div", { style: { color: "var(--teal)", fontSize: 12 } }, `Response: ${a.nurse_response}`)
+              ),
+              h("span", { className: "muted" }, a.hospital_name)
+            ),
+            !a.nurse_response && can("admin", "nurse") && h("div", { className: "btn-row" },
+              h("select", { style: { width: "auto" }, value: a.assigned_to || "", onChange: e => assignAlert(a.alert_id, e.target.value) },
+                h("option", { value: "" }, "Assign nurse…"), nurses.map(n => h("option", { key: n.username, value: n.username }, n.full_name))),
+              h("button", { className: "btn btn-sm btn-purple", onClick: () => escalateAlert(a.alert_id) }, "Escalate"),
+              h("input", { style: { maxWidth: 190 }, placeholder: "Nurse note…", value: nurseNotes[a.alert_id] || "", onChange: e => setNurseNotes({ ...nurseNotes, [a.alert_id]: e.target.value }) }),
+              h("button", { className: "btn btn-sm btn-teal", onClick: () => respondAlert(a.alert_id) }, "Save Note"),
+              h("button", { className: "btn btn-sm btn-danger", onClick: () => reroutePatient(a.patient_id, a.name) }, "Re-route to ER")
+            )
+          ))
+        )
+      ),
+
+      // TAB 5: PATIENTS
+      tab === "patients" && h("div", { className: "card" },
+        h("div", { className: "option-head", style: { marginBottom: 10 } },
+          h("h2", null, "Patient Directory"),
+          h("div", { className: "btn-row", style: { marginTop: 0 } },
+            h("input", { style: { maxWidth: 220 }, placeholder: "Search name, ID, phone…", value: patientSearch, onChange: e => setPatientSearch(e.target.value) }),
+            h("a", { className: "btn btn-sm btn-outline", href: "/export/patients" }, "Export CSV")
+          )
+        ),
+        filteredPatients.length === 0 ? h("div", { className: "empty" }, "No patients found.") :
+        h("table", null,
+          h("thead", null, h("tr", null, ["ID", "Name", "Age/Sex", "Phone", "Visits", "Alerts", "Action"].map(t => h("th", { key: t }, t)))),
+          h("tbody", null, filteredPatients.map(p => h("tr", { key: p.patient_id },
+            h("td", null, h("b", null, `#${p.patient_id}`)), h("td", null, p.name), h("td", null, `${p.age ?? "—"} / ${p.sex || "—"}`),
+            h("td", null, p.phone || "—"), h("td", null, `${p.visit_count} (${p.open_visits} open)`),
+            h("td", null, p.open_alerts > 0 ? h("span", { className: "badge b-red" }, `${p.open_alerts} open`) : h("span", { className: "badge b-green" }, "None")),
+            h("td", null, can("admin", "dispatcher", "nurse") && h("button", { className: "btn btn-sm", onClick: () => reroutePatient(p.patient_id, p.name) }, "New Emergency"))
+          )))
+        )
+      ),
+
+      // TAB 6: AUDIT & FHIR R4
+      tab === "audit" && h("div", null,
+        can("admin", "staff", "nurse") && h("div", { className: "card" },
+          h("h2", null, "FHIR R4 Hospital System Integration"),
+          h("p", { className: "desc" }, "Generates Patient, Encounter, and LOINC Observation transaction bundles. Use Dry Run locally or provide a test FHIR server URL (e.g. https://hapi.fhir.org/baseR4)."),
+          h("div", { className: "btn-row", style: { marginTop: 0 } },
+            h("select", { style: { width: "auto" }, value: fhirVisitId, onChange: e => setFhirVisitId(e.target.value) }, visits.map(v => h("option", { key: v.visit_id, value: v.visit_id }, `Visit #${v.visit_id} — ${v.patient_name}`))),
+            h("input", { style: { maxWidth: 300 }, placeholder: "Optional FHIR server URL (blank = dry run)", value: fhirUrl, onChange: e => setFhirUrl(e.target.value) }),
+            h("button", { className: "btn btn-sm btn-outline", onClick: previewFhir }, "Preview Bundle"),
+            can("admin", "staff") && h("button", { className: "btn btn-sm btn-teal", onClick: () => pushFhir(true) }, "Validate (Dry Run)"),
+            can("admin", "staff") && h("button", { className: "btn btn-sm", onClick: () => pushFhir(false), disabled: !fhirUrl.trim() }, "Push Live")
+          ),
+          fhirBundle && h("pre", { className: "json", style: { marginTop: 10 } }, JSON.stringify(fhirBundle, null, 2)),
+          fhirLogs.length > 0 && h("div", { className: "table-wrap", style: { marginTop: 10 } },
+            h("table", null,
+              h("thead", null, h("tr", null, ["Time", "Visit", "Mode", "Status", "Target", "Detail"].map(t => h("th", { key: t }, t)))),
+              h("tbody", null, fhirLogs.map(l => h("tr", { key: l.sync_id }, h("td", null, fmtTime(l.created_at)), h("td", null, `#${l.visit_id}`), h("td", null, l.mode), h("td", null, l.status_code), h("td", null, l.target), h("td", null, l.detail))))
+            )
+          )
+        ),
+        h("div", { className: "card" },
+          h("div", { className: "option-head", style: { marginBottom: 8 } },
+            h("h2", null, `Audit History (${auditLogs.length})`),
+            h("a", { className: "btn btn-sm btn-outline", href: "/export/audit" }, "Export Audit CSV")
+          ),
+          auditLogs.length === 0 ? h("div", { className: "empty" }, "No audit events logged yet.") :
+          h("div", { className: "table-wrap" },
+            h("table", null,
+              h("thead", null, h("tr", null, ["Time", "Actor", "Action", "Entity", "Hospital", "Detail"].map(t => h("th", { key: t }, t)))),
+              h("tbody", null, auditLogs.map(a => h("tr", { key: a.audit_id }, h("td", null, fmtTime(a.created_at)), h("td", null, `${a.actor} (${a.role})`), h("td", null, h("span", { className: "badge b-blue" }, a.action)), h("td", null, `${a.entity_type} #${a.entity_id || "—"}`), h("td", null, a.hospital_id ? `H#${a.hospital_id}` : "—"), h("td", null, a.detail))))
+            )
+          )
+        )
+      ),
+
+      // TAB 7: ANALYTICS & OPS
+      tab === "analytics" && h("div", null,
+        ops && h("div", { className: "card" },
+          h("h2", null, "Operational Analytics (Live DB)"),
+          h("div", { className: "kpis", style: { marginTop: 10, marginBottom: 0 } },
+            h("div", { className: "kpi" }, h("div", { className: "label" }, "Avg Accept Time"), h("div", { className: "value" }, `${ops.avg_acceptance_min}m`), h("div", { className: "sub" }, `${ops.accepted_count} accepted`)),
+            h("div", { className: "kpi" }, h("div", { className: "label" }, "Avg Handover Time"), h("div", { className: "value" }, `${ops.avg_handover_min}m`), h("div", { className: "sub" }, `${ops.handover_count} handovers`)),
+            h("div", { className: "kpi" }, h("div", { className: "label" }, "Declined / Reassigned"), h("div", { className: "value" }, `${ops.declined_transfers} / ${ops.reassignments}`), h("div", { className: "sub" }, `${ops.hold_expiries} hold expiries`)),
+            h("div", { className: "kpi" }, h("div", { className: "label" }, "Overrides / Escalations"), h("div", { className: "value" }, `${ops.overrides} / ${ops.escalated_alerts}`), h("div", { className: "sub" }, `${ops.active_restrictions} active restrictions`)),
+            h("div", { className: "kpi" }, h("div", { className: "label" }, "Missed Follow-ups"), h("div", { className: "value" }, ops.missed_followups), h("div", { className: "sub" }, `${ops.audit_events} audit events`))
+          )
+        ),
+        analytics && h(React.Fragment, null,
+          h("div", { className: "card" },
+            h("h2", null, "Closed-Loop Routing Simulation Impact"),
+            h("div", { className: "sim-compare" },
+              h("div", { className: "sim-box bad" }, h("div", { className: "muted" }, "WITHOUT Queue Feedback"), h("div", { className: "big" }, `${analytics.simulation.no_feedback_avg_min} min`)),
+              h("div", { className: "sim-box good" }, h("div", { className: "muted" }, "WITH CarePath Feedback"), h("div", { className: "big" }, `${analytics.simulation.with_feedback_avg_min} min`), h("span", { className: "badge b-green" }, `${analytics.simulation.reduction_pct}% faster`))
+            )
+          ),
+          h("div", { className: "grid-equal" },
+            h("div", { className: "card" },
+              h("h2", null, "FCFS vs Urgency-Priority Queue (40,973 visits)"),
+              h("table", null,
+                h("thead", null, h("tr", null, ["Urgency", "Visits", "FCFS", "Priority", "Change"].map(t => h("th", { key: t }, t)))),
+                h("tbody", null, analytics.queue_benchmark.map(r => h("tr", { key: r.urgency }, h("td", null, h("b", null, r.urgency)), h("td", null, r.count), h("td", null, r.fcfs_avg_min.toFixed(2)), h("td", null, h("b", null, r.priority_avg_min.toFixed(2))), h("td", null, h("span", { className: `badge ${r.change_pct < 0 ? "b-green" : "b-amber"}` }, `${r.change_pct > 0 ? "+" : ""}${r.change_pct}%`)))))
+              )
+            ),
+            h("div", { className: "card" },
+              h("h2", null, "Recovery Alert Models (80/20 split)"),
+              h("table", null,
+                h("thead", null, h("tr", null, ["Method", "Precision", "Recall", "F1"].map(t => h("th", { key: t }, t)))),
+                h("tbody", null, analytics.alert_models.map(m => h("tr", { key: m.model, className: m.model === "Rules + IsolationForest" ? "selected" : "" }, h("td", null, h("b", null, m.model)), h("td", null, m.precision.toFixed(3)), h("td", null, m.recall.toFixed(3)), h("td", null, m.f1.toFixed(3)))))
+              )
+            )
+          ),
+          h("div", { className: "card" },
+            h("h2", null, "Wait-Time Prediction Models (13 — Full 5,000 rows, 80/20 Split + 5-Fold CV)"),
+            h("div", { className: "table-wrap" },
+              h("table", null,
+                h("thead", null, h("tr", null, ["Model", "CV MAE (Train)", "Test MAE", "Test RMSE", "Test R²"].map(t => h("th", { key: t }, t)))),
+                h("tbody", null, analytics.wait_models.map((m, i) => h("tr", { key: m.model, className: i === 0 ? "selected" : "" },
+                  h("td", null, i === 0 ? h("b", null, `★ ${m.model} (saved)`) : m.model),
+                  h("td", null, m.val_MAE.toFixed(3)), h("td", null, m.test_MAE.toFixed(3)), h("td", null, m.test_RMSE.toFixed(3)), h("td", null, m.test_R2.toFixed(3))
+                )))
+              )
+            ),
+            h("ul", { style: { paddingLeft: 18, marginTop: 10, fontSize: 12, color: "#334155" } }, analytics.dataset_notes.map(n => h("li", { key: n }, n)))
+          )
+        )
+      )
+    ),
+    h(DischargeModal, { detail: printDetail, onClose: () => setPrintDetail(null) }),
+    h("div", { className: "toast-wrap" }, toasts.map(t => h("div", { key: t.id, className: `toast ${t.type}` }, t.msg)))
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script>
+</body>
+</html>
